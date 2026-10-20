@@ -1,0 +1,16 @@
+{
+  "name": "Amgen Photo Roulette",
+  "short_name": "Photo Roulette",
+  "description": "Whose camera roll is it? Amgen Scholars Paris 2025 edition",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F3EEE2",
+  "theme_color": "#F3EEE2",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
