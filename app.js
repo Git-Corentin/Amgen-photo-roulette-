@@ -46,6 +46,7 @@ function applyI18n() {
   $('#helpBody').innerHTML = t('help');
   updateModeHint();
   if (C.lobby) renderLobby();
+  if (screen === 'lib') renderLibMode();
 }
 $('#langs').onclick = e => { const b = e.target.closest('[data-lang]'); if (!b) return; prefs.lang = b.dataset.lang; store.set('prefs', prefs); applyI18n(); };
 
@@ -90,7 +91,10 @@ function show(name) {
   screen = name;
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === 's-' + name));
   window.scrollTo(0, 0);
-  if (name === 'lib') renderLib();
+  if (name === 'lib') {
+    renderLibMode();
+    if (C.lobby && C.lobby.phase === 'lobby' && !C.isHost && C.ready) { C.sendHost({ t: 'rdy', v: false }); toast(t('unreadyLib')); }
+  }
   if (name === 'adv') renderPrefs();
 }
 document.addEventListener('click', e => {
@@ -153,10 +157,15 @@ async function loadLib() {
   updateLibCount();
 }
 const libIncluded = () => L.items.filter(i => !i.excluded);
+/* what this phone can contribute, in either mode */
+function myCounts() {
+  if (prefs.libMode === 'rnd') { const a = poolAvail(); return { n: a.length, nv: a.filter(x => x.video).length }; }
+  const inc = libIncluded(); return { n: inc.length, nv: inc.filter(i => i.kind === 'video').length };
+}
 function updateLibCount() {
-  const inc = libIncluded();
-  $('#libCount').textContent = inc.length;
-  if (C.conn || H.active) C.sendHost({ t: 'count', n: inc.length, nv: inc.filter(i => i.kind === 'video').length });
+  const c = myCounts();
+  $('#libCount').textContent = c.n;
+  if (C.conn || H.active) C.sendHost({ t: 'count', n: c.n, nv: c.nv });
 }
 function thumbUrl(it) {
   if (!L.urls.has(it.id)) L.urls.set(it.id, URL.createObjectURL(it.thumb || it.blob));
@@ -228,32 +237,53 @@ function placeholderThumb() {
   g.fillStyle = '#2A2F55'; g.fillRect(0, 0, 120, 120); g.fillStyle = '#F2B705'; g.font = 'bold 26px monospace'; g.textAlign = 'center'; g.fillText('VID', 60, 70);
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
+/* Big albums: the phone copies every original before handing them over, which can take
+   minutes. Show that we are waiting, offer a random sample, and block double imports. */
+const SAMPLE = 300;
+let importing = false, prepTimer;
+function setPreparing(on) {
+  clearTimeout(prepTimer);
+  const box = $('#importBox'), note = $('#prepNote'), bar = $('#importBar').parentElement;
+  note.classList.toggle('hidden', !on); bar.classList.toggle('wait', on);
+  if (on) { note.textContent = t('preparing'); $('#importTxt').textContent = ''; box.classList.remove('hidden'); prepTimer = setTimeout(() => setPreparing(false), 10 * 60 * 1000); }
+  else if (!importing) box.classList.add('hidden');
+}
+$('#addLabel').addEventListener('click', e => { if (importing) { e.preventDefault(); toast(t('importing')); return; } setTimeout(() => setPreparing(true), 600); });
+$('#fileIn').addEventListener('cancel', () => setPreparing(false));
 $('#fileIn').onchange = async e => {
-  const files = [...e.target.files]; e.target.value = '';
-  if (!files.length) return;
+  let files = [...e.target.files]; e.target.value = '';
+  setPreparing(false);
+  if (!files.length || importing) return;
+  if (files.length > SAMPLE * 1.5 && confirm(t('bigQ', files.length, SAMPLE))) files = shuffle(files).slice(0, SAMPLE);
+  importing = true; $('#addLabel').style.opacity = .4;
   const box = $('#importBox'); box.classList.remove('hidden');
   let ok = 0, big = 0;
-  for (let k = 0; k < files.length; k++) {
-    const f = files[k];
-    $('#importTxt').textContent = `${k + 1}/${files.length}`; $('#importBar').style.width = (100 * (k + 1) / files.length) + '%';
-    try {
-      let rec;
-      if (f.type.startsWith('video/')) {
-        if (f.size > MAX_VIDEO) { big++; continue; }
-        rec = { kind: 'video', mime: f.type || 'video/mp4', blob: f, thumb: (await videoThumb(f)) || (await placeholderThumb()) };
-      } else rec = await processImage(f);
-      const it = Object.assign(rec, { id: uid(), excluded: false, star: false, caption: '', played: 0, added: Date.now() + k });
-      await mediaPut(it); L.items.unshift(it); ok++;
-      if (k % 12 === 11) renderLib();
-    } catch (err) { console.warn('import failed', f.name, err); }
+  try {
+    for (let k = 0; k < files.length; k++) {
+      const f = files[k];
+      $('#importTxt').textContent = `${k + 1}/${files.length}`; $('#importBar').style.width = (100 * (k + 1) / files.length) + '%';
+      try {
+        let rec;
+        if (f.type.startsWith('video/')) {
+          if (f.size > MAX_VIDEO) { big++; continue; }
+          rec = { kind: 'video', mime: f.type || 'video/mp4', blob: f, thumb: (await videoThumb(f)) || (await placeholderThumb()) };
+        } else rec = await processImage(f);
+        const it = Object.assign(rec, { id: uid(), excluded: false, star: false, caption: '', played: 0, added: Date.now() + k });
+        await mediaPut(it); L.items.unshift(it); ok++;
+        if (k % 24 === 23) { renderLib(); $('#libCount').textContent = libIncluded().length; }
+      } catch (err) { console.warn('import failed', f.name, err); }
+    }
+  } finally {
+    importing = false; $('#addLabel').style.opacity = '';
+    box.classList.add('hidden'); L.items.sort((a, b) => b.added - a.added);
+    renderLib(); updateLibCount();
+    toast(t('imported', ok) + (big ? ' · ' + t('tooBig', big) : ''));
   }
-  box.classList.add('hidden'); L.items.sort((a, b) => b.added - a.added);
-  renderLib(); updateLibCount();
-  toast(t('imported', ok) + (big ? ' · ' + t('tooBig', big) : ''));
 };
 
 /* when the host asks: jokers first, then least-played */
 async function pickMedia(k, allowVideo) {
+  if (prefs.libMode === 'rnd') return pickFromHand(k, allowVideo);
   const pool = libIncluded().filter(i => allowVideo || i.kind !== 'video');
   const stars = shuffle(pool.filter(i => i.star));
   const rest = shuffle(pool.filter(i => !i.star)).sort((a, b) => (a.played || 0) - (b.played || 0));
@@ -261,6 +291,129 @@ async function pickMedia(k, allowVideo) {
   for (const it of chosen) { it.played = (it.played || 0) + 1; it.star = false; mediaPut(it); }
   return chosen;
 }
+
+
+/* =========================================================
+   Mode 2 — random roulette.
+   The player hands over a whole album once per session. Only
+   File references are kept in memory (nothing copied to storage);
+   a "hand" of random photos is drawn for the next game and only
+   those are compressed and sent. Removed photos are remembered by
+   a fingerprint (name|size|date) so they never come back.
+   ========================================================= */
+const P = { files: [], hand: [], handSize: 8, busy: false,
+  banned: new Set(store.get('banned', [])), seen: new Set(store.get('seen', [])), skip: new Set() };
+const fkey = f => `${f.name}|${f.size}|${f.lastModified}`;
+function poolAvail() { return P.files.filter(x => !P.banned.has(x.key)); }
+function saveSets() { store.set('banned', [...P.banned].slice(-20000)); store.set('seen', [...P.seen].slice(-20000)); }
+function drawCandidate(extraExclude = new Set(), allowVideo = true) {
+  const inHand = new Set(P.hand.map(h => h.key));
+  const ok = poolAvail().filter(x => !inHand.has(x.key) && !extraExclude.has(x.key) && (allowVideo || !x.video));
+  if (!ok.length) return null;
+  const fresh = ok.filter(x => !P.seen.has(x.key) && !P.skip.has(x.key));
+  const fresh2 = ok.filter(x => !P.seen.has(x.key));
+  return rnd(fresh.length ? fresh : fresh2.length ? fresh2 : ok);
+}
+async function prepareEntry(x) {
+  if (x.video) return { key: x.key, kind: 'video', mime: x.file.type || 'video/mp4', blob: x.file, thumb: (await videoThumb(x.file)) || (await placeholderThumb()) };
+  const r = await processImage(x.file);
+  return { key: x.key, kind: 'image', mime: r.mime, blob: r.blob, thumb: r.thumb };
+}
+function dropHandItem(h) { if (h.url) URL.revokeObjectURL(h.url); }
+async function refillHand() {
+  if (P.busy) { P.again = true; return; }
+  P.busy = true;
+  try {
+    do {
+      P.again = false;
+      while (P.hand.length < P.handSize) {
+        const x = drawCandidate(); if (!x) break;
+        P.hand.push({ key: x.key, pending: true }); renderHand();
+        const idx = P.hand.findIndex(h => h.key === x.key);
+        try {
+          const e = await prepareEntry(x);
+          if (idx >= 0 && P.hand[idx] && P.hand[idx].key === x.key) { e.url = URL.createObjectURL(e.thumb); P.hand[idx] = e; }
+        } catch (err) { console.warn('draw failed', err); P.banned.add(x.key); P.hand = P.hand.filter(h => h.key !== x.key); }
+        renderHand();
+      }
+    } while (P.again);
+  } finally { P.busy = false; renderHand(); updateLibCount(); }
+}
+async function pickFromHand(k, allowVideo) {
+  while (P.busy) await sleep(150);
+  let ready = P.hand.filter(h => !h.pending && (allowVideo || h.kind !== 'video'));
+  const out = ready.slice(0, k);
+  const used = new Set(out.map(h => h.key));
+  while (out.length < k) {                     // hand too small: draw more on the fly
+    const x = drawCandidate(used, allowVideo); if (!x) break;
+    used.add(x.key);
+    try { out.push(await prepareEntry(x)); } catch {}
+  }
+  for (const h of out) P.seen.add(h.key);
+  saveSets();
+  P.hand = P.hand.filter(h => { if (used.has(h.key)) { dropHandItem(h); return false; } return true; });
+  setTimeout(() => refillHand(), 1500);       // a fresh hand for the next game
+  return out.map(h => ({ blob: h.blob, mime: h.mime, kind: h.kind, caption: '' }));
+}
+function setHandSize(n) {
+  n = Math.max(3, Math.min(30, n));
+  if (n === P.handSize) return;
+  P.handSize = n;
+  if (prefs.libMode === 'rnd') refillHand();
+}
+function renderHand() {
+  if (screen !== 'lib' || prefs.libMode !== 'rnd') return;
+  const has = P.files.length > 0;
+  $('#poolEmpty').classList.toggle('hidden', has);
+  $('#handGrid').classList.toggle('hidden', !has);
+  $('#poolStats').textContent = has ? t('poolStats', poolAvail().length, P.banned.size, [...P.seen].filter(k => P.files.some(f => f.key === k)).length) : '';
+  $('#handCount').textContent = has ? `${P.hand.filter(h => !h.pending).length} / ${P.handSize}` : '';
+  $('#handGrid').innerHTML = P.hand.map(h => h.pending
+    ? `<div class="cell pending"><span class="spin" style="width:22px;height:22px;border-width:2px"></span></div>`
+    : `<div class="cell" data-hk="${esc(h.key)}"><img src="${h.url}" alt="">${h.kind === 'video' ? '<span class="vid">VID</span>' : ''}<span class="x">✕</span></div>`).join('');
+}
+$('#handGrid').onclick = e => {
+  const c = e.target.closest('[data-hk]'); if (!c) return;
+  const h = P.hand.find(x => x.key === c.dataset.hk); if (!h) return;
+  P.banned.add(h.key); saveSets(); dropHandItem(h);
+  P.hand = P.hand.filter(x => x !== h); SFX.tap();
+  renderHand(); refillHand();
+};
+$('#reroll').onclick = () => {
+  if (P.busy) return;
+  P.skip = new Set(P.hand.map(h => h.key));
+  P.hand.forEach(dropHandItem); P.hand = []; renderHand(); refillHand();
+};
+$('#unban').onclick = () => { P.banned.clear(); saveSets(); renderHand(); updateLibCount(); toast('↺'); };
+$('#poolLabel').addEventListener('click', () => setTimeout(() => { const n = $('#poolPrep'); n.textContent = t('preparing'); n.classList.remove('hidden'); }, 600));
+$('#poolIn').addEventListener('cancel', () => $('#poolPrep').classList.add('hidden'));
+$('#poolIn').onchange = e => {
+  const files = [...e.target.files]; e.target.value = '';
+  $('#poolPrep').classList.add('hidden');
+  if (!files.length) return;
+  const known = new Set(P.files.map(x => x.key)); let added = 0, big = 0;
+  for (const f of files) {
+    const video = (f.type || '').startsWith('video/');
+    if (video && f.size > MAX_VIDEO) { big++; continue; }
+    const key = fkey(f); if (known.has(key)) continue;
+    known.add(key); P.files.push({ key, file: f, video }); added++;
+  }
+  toast(t('imported', added) + (big ? ' · ' + t('tooBig', big) : ''));
+  renderHand(); updateLibCount(); refillHand();
+};
+function renderLibMode() {
+  const m = prefs.libMode === 'rnd' ? 'rnd' : 'cur';
+  $$('#libMode button').forEach(b => b.classList.toggle('sel', b.dataset.lm === m));
+  $('#libModeHint').textContent = t(m === 'rnd' ? 'modeRndH' : 'modeCurH');
+  $('#rndBox').classList.toggle('hidden', m !== 'rnd');
+  $('#curBox').classList.toggle('hidden', m !== 'cur');
+  if (m === 'rnd') { renderHand(); if (P.files.length && P.hand.length < P.handSize) refillHand(); } else renderLib();
+}
+$('#libMode').onclick = e => {
+  const b = e.target.closest('[data-lm]'); if (!b) return;
+  prefs.libMode = b.dataset.lm; store.set('prefs', prefs);
+  renderLibMode(); updateLibCount();
+};
 
 /* ---------- networking ---------- */
 function peerOptions() {
@@ -299,7 +452,7 @@ const H = {
   async create() {
     this.active = true; this.players.clear(); this.phase = 'lobby';
     const host = this.newPlayer({ id: me.id, name: me.name, avatar: me.avatar, color: me.color, country: me.country, local: true, isHost: true });
-    host.count = libIncluded().length; host.nv = libIncluded().filter(i => i.kind === 'video').length; host.isPlayer = this.settings.hostPlays;
+    const hc = myCounts(); host.count = hc.n; host.nv = hc.nv; host.isPlayer = this.settings.hostPlays;
     this.players.set(me.id, host);
     const tryOpen = () => new Promise((res, rej) => {
       const pin = String(Math.floor(1000 + Math.random() * 9000));
@@ -317,8 +470,8 @@ const H = {
     C.attachLocal(this.pin);
     this.broadcastLobby();
   },
-  newPlayer(o) { return Object.assign({ score: 0, streak: 0, connected: true, isPlayer: true, count: 0, nv: 0, stats: { correct: 0, wrong: 0, msSum: 0, bestStreak: 0, amazing: 0, ownFound: 0, ownGuesses: 0, bluff: 0 } }, o); },
-  pub(p) { return { id: p.id, name: p.name, avatar: p.avatar, color: p.color, country: p.country || '', count: p.count, score: p.score, isHost: !!p.isHost, connected: p.connected, isPlayer: p.isPlayer }; },
+  newPlayer(o) { return Object.assign({ score: 0, streak: 0, connected: true, isPlayer: true, ready: false, count: 0, nv: 0, stats: { correct: 0, wrong: 0, msSum: 0, bestStreak: 0, amazing: 0, ownFound: 0, ownGuesses: 0, bluff: 0 } }, o); },
+  pub(p) { return { id: p.id, name: p.name, avatar: p.avatar, color: p.color, country: p.country || '', count: p.count, score: p.score, isHost: !!p.isHost, connected: p.connected, isPlayer: p.isPlayer, ready: !!p.ready || !!p.isHost }; },
   broadcastLobby() { this.broadcast({ t: 'lobby', pin: this.pin, players: [...this.players.values()].map(p => this.pub(p)), settings: this.settings, phase: this.phase }); },
   send(p, msg) {
     if (!p) return;
@@ -345,6 +498,7 @@ const H = {
     const p = this.playerFor(conn); if (!p) return;
     switch (m.t) {
       case 'count': p.count = m.n | 0; p.nv = m.nv | 0; if (this.phase === 'lobby') this.broadcastLobby(); break;
+      case 'rdy': if (this.phase === 'lobby') { p.ready = !!m.v; this.broadcastLobby(); } break;
       case 'profile': Object.assign(p, { name: String(m.name || p.name).slice(0, 16), avatar: AVM[m.avatar] ? m.avatar : p.avatar, color: m.color || p.color, country: m.country || '' }); if (this.phase === 'lobby') this.broadcastLobby(); break;
       case 'item': this.onItem(p, m); break;
       case 'itemsDone': if (this.collect && m.rid === this.collect.rid) { this.collect.done.add(p.id); this.checkCollectDone(); } break;
@@ -406,6 +560,7 @@ const H = {
     const owners = players.filter(p => avail(p) > 0);
     const hostP = this.players.get(me.id);
     if (players.length < 2) return this.send(hostP, { t: 'err', k: 'needPlayers' });
+    if ([...this.players.values()].some(p => p.connected && !p.isHost && !p.ready)) return this.send(hostP, { t: 'err', k: 'notAllReady' });
     if (!owners.length) return this.send(hostP, { t: 'err', k: 'needPhotos' });
     for (const p of this.players.values()) { p.score = 0; p.streak = 0; p.stats = this.newPlayer({}).stats; }
     const cap = new Map(owners.map(p => [p.id, avail(p)]));
@@ -559,7 +714,7 @@ const H = {
   },
   toLobby() {
     this.phase = 'lobby'; this.deck = []; this.lastEnd = null;
-    for (const [id, p] of this.players) { if (!p.connected) this.players.delete(id); else p.score = 0; }
+    for (const [id, p] of this.players) { if (!p.connected) this.players.delete(id); else { p.score = 0; p.ready = false; } }
     this.broadcastLobby();
   },
   destroy() {
@@ -572,13 +727,13 @@ const H = {
 
 /* ===================== CLIENT (every phone, host included) ===================== */
 const C = {
-  pin: null, conn: null, peer: null, local: false, lobby: null, media: new Map(), cur: null, wanted: false, retries: 0, isHost: false,
+  pin: null, conn: null, peer: null, local: false, ready: false, lobby: null, media: new Map(), cur: null, wanted: false, retries: 0, isHost: false,
   attachLocal(pin) { this.local = true; this.isHost = true; this.pin = pin; this.wanted = true; keepAwake(true); show('lobby'); },
   sendHost(m) {
     if (this.local) { H.onMsg(null, m); return; }
     if (this.conn && this.conn.open) { try { this.conn.send(m); } catch (e) { console.warn(e); } }
   },
-  hello() { const inc = libIncluded(); return { t: 'hello', id: me.id, name: me.name, avatar: me.avatar, color: me.color, country: me.country, n: inc.length, nv: inc.filter(i => i.kind === 'video').length }; },
+  hello() { const c = myCounts(); return { t: 'hello', id: me.id, name: me.name, avatar: me.avatar, color: me.color, country: me.country, n: c.n, nv: c.nv }; },
   join(pin) {
     this.pin = pin; this.wanted = true; this.isHost = false; this.local = false;
     toast(t('connecting'), 8000);
@@ -622,11 +777,15 @@ const C = {
     if (!m || typeof m !== 'object') return;
     switch (m.t) {
       case 'welcome': SFX.chime(); clearTimeout(toast._t); $('#toast').classList.remove('on'); break;
-      case 'lobby':
+      case 'lobby': {
         this.lobby = m;
+        const mine = m.players.find(p => p.id === me.id); this.ready = !!(mine && mine.ready);
+        const owners = Math.max(1, m.players.filter(p => p.isPlayer && p.count > 0).length);
+        setHandSize(Math.ceil(m.settings.rounds / owners) + 2);
         if (m.phase === 'lobby' && !['lib', 'lobby'].includes(screen)) { stopEffect(); clearInterval(quipTimer); show('lobby'); }
         if (screen === 'lib' && m.phase === 'lobby') screenBeforeLib = 'lobby';
         renderLobby(); break;
+      }
       case 'joinedFx': flyEmoji('👋', m.n); break;
       case 'kicked': this.wanted = false; this.leave(); toast(t('kicked')); break;
       case 'bye': if (!this.local) { this.wanted = false; this.leave(); toast(t('hostLeft')); } break;
@@ -694,18 +853,24 @@ function renderLobby() {
      <div class="grow"><div class="nm">${esc(p.name)}${p.id === me.id ? ` <span class="label" style="letter-spacing:0">(${t('you')})</span>` : ''}</div>
        <div class="label" style="letter-spacing:.04em">${p.isPlayer ? t('photos', p.count) : 'big screen'}</div></div>
      ${flagSVG(p.country, 24)}
-     ${p.isHost ? `<span class="stamp-tag">${t('dragon')}</span>` : ''}
+     ${p.isHost ? `<span class="stamp-tag">${t('dragon')}</span>` : p.ready ? `<span class="stamp-tag">✓ ${t('readyTag')}</span>` : `<span class="stamp-tag wait">…</span>`}
      ${host && !p.isHost ? `<button class="kick" data-kick="${p.id}" aria-label="kick">✕</button>` : ''}
    </div>`).join('');
   renderSettings(S, !host);
   $('#protoLock').textContent = host ? '' : '🔒 ' + t('dragon');
   $('#startBtn').classList.toggle('hidden', !host);
+  $('#readyBtn').classList.toggle('hidden', host);
+  $('#readyBtn').className = 'btn ' + (C.ready ? '' : 'green') + (host ? ' hidden' : '');
+  $('#readyBtn').textContent = C.ready ? t('notReadyBtn') : t('imReady');
   const players = ps.filter(p => p.isPlayer && p.connected), owners = players.filter(p => p.count > 0);
-  $('#startBtn').disabled = players.length < 2 || !owners.length;
-  $('#lobbyHint').textContent = !host ? t('waitHost') : players.length < 2 ? t('needPlayers') : !owners.length ? t('needPhotos') : '';
+  const waiting = ps.filter(p => p.connected && !p.isHost && !p.ready);
+  $('#startBtn').disabled = players.length < 2 || !owners.length || waiting.length > 0;
+  $('#lobbyHint').textContent = players.length < 2 ? t('needPlayers') : !owners.length ? t('needPhotos')
+    : waiting.length ? t('waitReady', waiting.map(p => p.name).join(', ')) : host ? '' : t('waitHost');
 }
 $('#plist').onclick = e => { const b = e.target.closest('[data-kick]'); if (b) C.sendHost({ t: 'kick', id: b.dataset.kick }); };
 $('#startBtn').onclick = () => C.sendHost({ t: 'start' });
+$('#readyBtn').onclick = () => { SFX.tap(); vibrate(15); C.sendHost({ t: 'rdy', v: !C.ready }); };
 $('#leaveLobby').onclick = () => { if (confirm(t('leaveQ'))) C.leave(); };
 $('#shareBtn').onclick = async () => {
   const link = location.origin + location.pathname + '?join=' + C.lobby.pin;

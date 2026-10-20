@@ -7,9 +7,9 @@ const INK = '#1D2140', PAPER = '#FBF8F1';
 const AV = [
   { id: 'flask', label: 'Swan-neck flask', job: 'Assistant (to the) Louis Pasteur',
     d: `<path d="M14 41h18a6 6 0 0 0 5-9l-7-11v-8h-8v8l-7 11a6 6 0 0 0 5 9z" fill="C"/><path d="M16 33h16" stroke-dasharray="2 3"/><path d="M28 13c0-7 6-10 11-8s6 9 2 12c-2 2-4 3-4 7"/>` },
-  { id: 'vibrio', label: 'Vibrio cholerae', job: 'Regional Manager, Vibrio Division',
+  { id: 'vibrio', label: 'Vibrio cholerae', job: 'Regional Manager, Chromid Division',
     d: `<path d="M10 33c-1-11 8-20 19-19 6 1 7 7 2 9-8 3-11 7-12 13-1 5-9 5-9-3z" fill="C"/><path d="M34 16c3-3 5 0 7-2s3-1 5-3"/>` },
-  { id: 'plasmid', label: 'Megaplasmid', job: 'Head of Replicon Domestication',
+  { id: 'plasmid', label: 'Plasmid', job: 'Anti-Plasmid Border Control',
     d: `<circle cx="24" cy="24" r="15" fill="${PAPER}"/><circle cx="24" cy="24" r="9"/><path d="M24 9a15 15 0 0 1 13 8l-5 3a9 9 0 0 0-8-5z" fill="C"/><path d="M11 32a15 15 0 0 1-2-8h6a9 9 0 0 0 1 5z" fill="C"/><path d="M30 37l3 5"/>` },
   { id: 'chlamydia', label: 'Chlamydia', job: 'Inclusion Body Relations Officer',
     d: `<path d="M7 26c0-10 8-18 18-18s16 7 16 16-8 16-17 16S7 36 7 26z" fill="${PAPER}"/><circle cx="27" cy="23" r="9" fill="C"/><g fill="${INK}" stroke="none"><circle cx="24" cy="20" r="1.7"/><circle cx="30" cy="19" r="1.7"/><circle cx="32" cy="25" r="1.7"/><circle cx="25" cy="27" r="1.7"/><circle cx="28" cy="23" r="1.7"/></g><ellipse cx="15" cy="31" rx="4" ry="3"/>` },
@@ -25,8 +25,18 @@ const AV = [
     d: `<path d="M12 42h24M17 42v-4h14v4"/><path d="M30 38c7-4 8-14 2-19"/><path d="M14 30h16"/><rect x="19" y="5" width="8" height="20" rx="2" transform="rotate(-28 23 15)" fill="C"/><path d="M21 27l2 3"/>` },
   { id: 'spot', label: 'Bright spot', job: 'Wavelet-certified Spot Detector',
     d: `<rect x="5" y="5" width="38" height="38" rx="4" fill="${INK}"/><g stroke="none" fill="C" opacity=".38"><circle cx="16" cy="17" r="6"/><circle cx="31" cy="14" r="5"/><circle cx="28" cy="31" r="7"/><circle cx="14" cy="34" r="4"/></g><g stroke="none" fill="C"><circle cx="16" cy="17" r="2.6"/><circle cx="31" cy="14" r="2.2"/><circle cx="28" cy="31" r="3"/><circle cx="14" cy="34" r="1.8"/><circle cx="37" cy="37" r="1.4"/></g>` },
-  { id: 'glio', label: 'Glioblastoma cell', job: 'Optical Flow Influencer',
+  { id: 'hydra', label: 'Hydra', job: 'Immortal Cnidarian, Glowing Neuron Division',
+    d: `<path d="M21 17c-4-6-10-5-14-12M23 15c-2-6 0-9-3-13M25 15c2-6 1-9 5-12M27 17c4-5 10-5 13-11" stroke-width="2"/><path d="M19 44c1.5-8 1.5-17 0-25 3-2.5 7-2.5 10 0-1.5 8-1.5 17 0 25z" fill="C"/><path d="M20 19c1-4 7-4 8 0" fill="C"/><path d="M28.6 33c4-.5 6-3 7-6" fill="C"/><path d="M16 44h16" stroke-width="3"/><g fill="#F2B705" stroke="${INK}" stroke-width="1"><circle cx="22" cy="25" r="1.7"/><circle cx="26" cy="29" r="1.7"/><circle cx="22.5" cy="34" r="1.7"/><circle cx="25.5" cy="39" r="1.7"/></g>` },
+  { id: 'wavelet', label: 'Wavelet ψ', job: 'Undecimated Wavelet Transform (à trous), since 2002', wavelet: true,
+    d: `<rect x="4" y="4" width="40" height="40" rx="3" fill="${PAPER}"/><path d="M6 31h36" stroke-width="1.2" stroke-dasharray="2 2"/><text x="8" y="14" font-family="Courier Prime,monospace" font-weight="700" font-size="10" fill="${INK}" stroke="none">ψ</text>` },
+  { id: 'glio', label: 'Glioblastoma cell', job: 'Glioblastoma Migration Tracker',
     d: `<path d="M9 25c0-8 6-11 10-15 4-3 9 0 12 3s9 2 9 8-5 7-4 12-6 8-11 5-8 2-11-2-5-5-5-11z" fill="C"/><ellipse cx="25" cy="24" rx="6" ry="5" fill="${PAPER}"/><path d="M3 44l6-6M3 44h5M3 44v-5M45 4l-6 6M45 4h-5M45 4v5"/>` },
+  { id: 'flow', label: 'Optical flow', job: 'Optical Flow Influencer (FISTA-accelerated)', flow: true,
+    d: `<rect x="4" y="4" width="40" height="40" rx="3" fill="${PAPER}"/><ellipse cx="24" cy="24" rx="7" ry="6" fill="C" opacity=".35" stroke="none"/>` },
+  { id: 'mito', label: 'Mitochondrion', job: 'Powerhouse of the Cell, Neuroinflammation Dept.',
+    d: `<rect x="4" y="13" width="40" height="22" rx="11" fill="C"/><path d="M10 24c2-7 4 7 7 0s4 7 7 0 4 7 7 0 4 7 6 0" stroke="${PAPER}" stroke-width="4"/><path d="M10 24c2-7 4 7 7 0s4 7 7 0 4 7 7 0 4 7 6 0" stroke-width="1.4"/>` },
+  { id: 'synuclein', label: 'α-synuclein neuron', job: 'Lewy Body Detective (FIJI-certified)',
+    d: `<path d="M21 20l-5-10M16 10l-5-3M16 10l0-6M27 20l6-9M33 11l6 0M33 11l1-6M19 29l-9 5M10 34l-5-1M24 32v11M24 43l-5 2M24 43l5 2"/><circle cx="24" cy="25" r="8" fill="C"/><g fill="${INK}" stroke="none"><circle cx="21.5" cy="24" r="1.6"/><circle cx="26.5" cy="27.5" r="1.9"/><circle cx="25.5" cy="22" r="1.1"/></g>` },
   { id: 'mitosis', label: 'Mitosis', job: 'Keeper of Mitotic Bookmarks',
     d: `<path d="M24 12c-4-5-19-4-19 12s15 17 19 12c4 5 19 4 19-12S28 7 24 12z" fill="C"/><path d="M24 13v22" stroke-dasharray="2 3"/><path d="M12 20l5 7m0-7l-5 7M31 20l5 7m0-7l-5 7" stroke-width="2.8"/>` },
   { id: 'nmr', label: 'NMR magnet', job: 'NMR Night Shift Supervisor',
@@ -65,9 +75,32 @@ function plateDots(c) {
   }
   return s;
 }
+/* Mexican-hat wavelet ψ(t) = (1 - t²)·e^(-t²/2), drawn at two scales (the "à trous" idea) */
+function waveletPlot(c) {
+  const curve = (scale, amp) => {
+    let d = '';
+    for (let i = 0; i <= 60; i++) {
+      const x = 6 + i * 36 / 60, tt = ((x - 24) / 4.5) / scale, y = 31 - amp * (1 - tt * tt) * Math.exp(-tt * tt / 2);
+      d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }
+    return d;
+  };
+  return `<path d="${curve(2, 9)}" stroke="${INK}" stroke-width="1.3" stroke-dasharray="2.5 2"/><path d="${curve(1, 20)}" stroke="${c}" stroke-width="3"/>`;
+}
+function flowField(c) {
+  let s = '';
+  for (const y of [12, 24, 36]) for (const x of [12, 24, 36]) {
+    if (x === 24 && y === 24) continue;
+    const dx = -(y - 24), dy = x - 24, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, len = 7;
+    const x1 = x - ux * len / 2, y1 = y - uy * len / 2, x2 = x + ux * len / 2, y2 = y + uy * len / 2;
+    const hx = -ux * 3, hy = -uy * 3, px = -uy * 2.4, py = ux * 2.4;
+    s += `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}M${(x2 + hx + px).toFixed(1)} ${(y2 + hy + py).toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}L${(x2 + hx - px).toFixed(1)} ${(y2 + hy - py).toFixed(1)}" stroke="${c}" stroke-width="2.6"/>`;
+  }
+  return s + `<circle cx="24" cy="24" r="2.2" fill="${INK}" stroke="none"/>`;
+}
 function avatarSVG(id, color, size = 40) {
   const a = AVM[id] || AV[0];
-  const body = (a.plate ? a.d + plateDots(color) : a.d).replace(/"C"/g, `"${color}"`);
+  const body = (a.plate ? a.d + plateDots(color) : a.flow ? a.d + flowField(color) : a.wavelet ? a.d + waveletPlot(color) : a.d).replace(/"C"/g, `"${color}"`);
   return `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true"><g fill="none" stroke="${INK}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>`;
 }
 

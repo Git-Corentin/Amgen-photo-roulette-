@@ -45,7 +45,15 @@ Installing on a phone:
 | Corn cobs | Corn avatar, 🌽 reaction, and a loading message. |
 | The Office | The awards are **The Dundies**. On the reveal, the owner gets a **documentary-style title card** with a "job title" (e.g. *Regional Manager, Vibrio Division*). When it's your photo: "look at the camera like Jim". "The Jim Halpert" award (best bluffer). |
 | Countries | Everyone picks their flag (Spain, Catalonia, Ireland, France, Serbia, UK, California). **Country standings** at the end, Eurovision style. |
-| The projects | 24 avatars to choose from: Pasteur's swan-neck flask, Vibrio, megaplasmid, Chlamydia, Anopheles, minibinder, methyl group, 384-well plate, bright spot, glioblastoma cell, mitosis, NMR magnet, Klebsiella, rabies 1885… |
+| The projects | 24 avatars to choose from: 29 in total, at least one per project: hydra with its glowing neurons + bright spot + wavelet ψ (spot detection), minibinder (protein design), Vibrio cholerae (replicons), methyl group (MTase inhibitors), glioblastoma cell + optical flow, 384-well plate (screening/NanoDSF), Chlamydia, plasmid (anti-plasmid systems), Anopheles (malaria vaccine), mitosis (bookmarking), NMR magnet + Klebsiella (polymyxins), mitochondrion + α-synuclein neuron (Parkinson's). Plus Pasteur's swan-neck flask, rabies 1885, microscope, pipette… |
+
+## Two ways to share your photos (in **My photos**)
+- **My selection**: you choose your photos, compressed copies are kept in the app. Exclude, jokers, captions. Beyond 450 photos selected at once, the app offers a random sample of 300.
+- **Random roulette**: you give access to an album (even hundreds of photos). **Nothing is stored**: before each game the app draws a random "hand" of photos, which you can review. Tap a photo you don't want and it is replaced by another one, never to come back. "Redraw all" draws a new hand. Already-played photos come up last. Only the drawn photos are compressed and sent.
+  - *Limit*: a web app can't read the whole gallery by itself (only a native app can). Access is given through the system picker and forgotten when the app closes, so reselect the album the next time. On **Android** this is fast. On **iPhone**, the system copies the files first, so avoid selecting thousands of photos.
+
+## Ready status
+In the room, each player taps **I'm ready**. The Dragon can only start once everyone is ready. Going back to your photos automatically cancels "Ready".
 
 ## Gameplay
 - **Library**: import a whole album, then **exclude** what you don't want (excluded photos never leave your phone). ★ **Jokers** guarantee a photo comes up. ✎ **Captions** are revealed after the votes.
